@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String   @id @default(cuid())
+  name              String
+  email             String   @unique
+  password          String?
+  image             String?
+  coverImage        String?
+
+  role              String   @default("student")   // student | alumni | admin
+  isVerified        Boolean  @default(false)
+  isActive          Boolean  @default(true)
+  lastSeen          DateTime @default(now())
+  onlineStatus      String   @default("offline")   // online | away | busy | offline
+
+  headline          String?
+  bio               String?
+  location          String?
+  skills            String   @default("[]")        // JSON array
+  interests         String   @default("[]")
+  languages         String   @default("[\"English\"]")
+  badges            String   @default("[]")
+
+  graduationYear    Int?
+  department        String?
+  studentId         String?
+  batch             String?
+
+  currentRole       String?
+  currentCompany    String?
+  industry          String?
+  experience        String   @default("[]")        // JSON array
+  education         String   @default("[]")
+  socialLinks       String   @default("{}")        // JSON object
+
+  mentorAvailable   Boolean  @default(false)
+  mentorMaxMentees  Int      @default(3)
+  mentorFocusAreas  String   @default("[]")
+  mentorBio         String?
+  mentorLength      Int      @default(60)
+
+  rating            Float    @default(0)
+  totalRatings      Int      @default(0)
+  connectionsCount  Int      @default(0)
+  profileViews      Int      @default(0)
+  profileCompletion Int      @default(20)
+
+  oauthProvider     String?
+  oauthId           String?
+  resetToken        String?
+  resetTokenExpiry  DateTime?
+
+  notifMessages     Boolean  @default(true)
+  notifConnections  Boolean  @default(true)
+  notifSessions     Boolean  @default(true)
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  sentMessages      Message[]      @relation("SentMessages")
+  receivedMessages  Message[]      @relation("ReceivedMessages")
+  sentConnections   Connection[]   @relation("Requester")
+  receivedConnections Connection[] @relation("Recipient")
+  mentorSessions    MentorSession[] @relation("Mentor")
+  menteeSessions    MentorSession[] @relation("Mentee")
+  notifications     Notification[]
+  conversations     ConversationParticipant[]
+}
+
+model Conversation {
+  id              String   @id @default(cuid())
+  type            String   @default("direct")
+  name            String?
+  lastMessageAt   DateTime @default(now())
+  lastMessageText String?
+  createdAt       DateTime @default(now())
+
+  participants    ConversationParticipant[]
+  messages        Message[]
+}
+
+model ConversationParticipant {
+  id             String       @id @default(cuid())
+  userId         String
+  conversationId String
+  unreadCount    Int          @default(0)
+  isPinned       Boolean      @default(false)
+  isMuted        Boolean      @default(false)
+  joinedAt       DateTime     @default(now())
+
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, conversationId])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  senderId       String
+  receiverId     String
+  content        String
+  contentType    String   @default("text")
+  isRead         Boolean  @default(false)
+  isDeleted      Boolean  @default(false)
+  readAt         DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation("SentMessages",     fields: [senderId],   references: [id], onDelete: Cascade)
+  receiver       User         @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+}
+
+model Connection {
+  id          String   @id @default(cuid())
+  requesterId String
+  recipientId String
+  status      String   @default("pending")  // pending | accepted | declined | blocked
+  type        String   @default("connection")
+  note        String?
+  respondedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  requester   User     @relation("Requester", fields: [requesterId], references: [id], onDelete: Cascade)
+  recipient   User     @relation("Recipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, recipientId])
+}
+
+model MentorSession {
+  id          String   @id @default(cuid())
+  mentorId    String
+  menteeId    String
+  title       String
+  agenda      String?
+  notes       String?
+  scheduledAt DateTime
+  duration    Int
+  platform    String   @default("google_meet")
+  meetingUrl  String?
+  status      String   @default("scheduled")  // scheduled | ongoing | completed | cancelled
+  feedbackRating Int?
+  feedbackComment String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  mentor      User     @relation("Mentor", fields: [mentorId], references: [id], onDelete: Cascade)
+  mentee      User     @relation("Mentee", fields: [menteeId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String?
+  body      String?
+  data      String?
+  isRead    Boolean  @default(false)
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
